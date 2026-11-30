@@ -56,9 +56,35 @@ function AccionesAdmin({ pedido, onListo }) {
     setAbierto(true);
   }
 
+  const yaDespachado = Boolean(pedido.despacho);
+
   async function enviar(e) {
     e.preventDefault();
     setError("");
+
+    if (emitiendoOC) {
+      if (!String(datos.proveedor_nombre ?? "").trim()) {
+        return setError("Indica el nombre del proveedor.");
+      }
+      if (!String(datos.direccion_despacho ?? "").trim()) {
+        return setError("Indica la dirección de despacho.");
+      }
+    } else if (!yaDespachado) {
+      if (!String(datos.transportista ?? "").trim()) {
+        return setError("Indica la empresa transportista.");
+      }
+      if (!String(datos.numero_seguimiento ?? "").trim()) {
+        return setError("Indica el número de seguimiento.");
+      }
+    } else {
+      if (!String(datos.fecha_entrega ?? "").trim()) {
+        return setError("Indica la fecha real de entrega.");
+      }
+      if (!String(datos.nombre_receptor ?? "").trim()) {
+        return setError("Indica el nombre de quién recibió el pedido.");
+      }
+    }
+
     setEnviando(true);
     try {
       if (emitiendoOC) await emitirOrdenCompra(pedido.id, datos);
@@ -79,37 +105,54 @@ function AccionesAdmin({ pedido, onListo }) {
           onClick={abrir}
           className="bg-blue-600 text-white text-sm font-medium px-4 py-2 rounded-md hover:bg-blue-700 transition"
         >
-          {emitiendoOC ? "Emitir OC al proveedor" : "Registrar despacho / entrega"}
+          {emitiendoOC ? "Emitir OC al proveedor" : yaDespachado ? "Confirmar entrega" : "Registrar despacho"}
         </button>
       </div>
     );
   }
 
   return (
-    <form onSubmit={enviar} className="border-t border-slate-200 pt-3 space-y-3">
+    <form onSubmit={enviar} noValidate className="border-t border-slate-200 pt-3 space-y-3">
       <p className="text-sm font-semibold text-slate-700">
-        {emitiendoOC ? "Orden de compra al proveedor" : "Despacho y entrega"}
+        {emitiendoOC ? "Orden de compra al proveedor" : yaDespachado ? "Confirmar entrega" : "Registrar despacho"}
       </p>
       {emitiendoOC ? (
         <div className="grid gap-3 sm:grid-cols-2">
-          <input className={clase} placeholder="Proveedor" {...campo("proveedor_nombre")} required />
-          <input className={clase} placeholder="Dirección de despacho" {...campo("direccion_despacho")} required />
+          <input className={clase} placeholder="Proveedor" {...campo("proveedor_nombre")} />
+          <input className={clase} placeholder="Dirección de despacho" {...campo("direccion_despacho")} />
         </div>
-      ) : (
+      ) : !yaDespachado ? (
         <div className="grid gap-3 sm:grid-cols-2">
-          <input className={clase} placeholder="Transportista" {...campo("transportista")} required />
-          <input className={clase} placeholder="N° de seguimiento" {...campo("numero_seguimiento")} required />
+          <input className={clase} placeholder="Transportista" {...campo("transportista")} />
+          <input
+            className={clase}
+            placeholder="N° de seguimiento"
+            value={datos.numero_seguimiento ?? ""}
+            onChange={(e) =>
+              setDatos((d) => ({
+                ...d,
+                numero_seguimiento: e.target.value.replace(/[^a-zA-Z0-9-]/g, "").toUpperCase(),
+              }))
+            }
+          />
           <label className="text-xs text-slate-500">
             Entrega estimada
             <input type="date" className={clase} {...campo("fecha_estimada")} />
           </label>
+        </div>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <p className="text-xs text-slate-500 sm:col-span-2">
+            Despachado por <span className="font-medium text-slate-700">{datos.transportista}</span> ? Seguimiento:{" "}
+            <span className="font-medium text-slate-700">{datos.numero_seguimiento}</span>
+          </p>
           <label className="text-xs text-slate-500">
-            Fecha de entrega (si ya se entregó)
+            Fecha de entrega
             <input type="date" className={clase} {...campo("fecha_entrega")} />
           </label>
           <input
-            className={`${clase} sm:col-span-2`}
-            placeholder="Quién recibió (si ya se entregó)"
+            className={`${clase} self-end`}
+            placeholder="Quién recibió"
             {...campo("nombre_receptor")}
           />
         </div>

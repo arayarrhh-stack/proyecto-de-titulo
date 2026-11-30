@@ -98,3 +98,19 @@ class SolicitudAsesoria(models.Model):
 
     def __str__(self):
         return f"Asesoría #{self.id} - {self.estado}"
+
+
+class ConfiguracionAsistente(models.Model):
+    """RF 042: instrucciones editables por administracion para ajustar el comportamiento de la IA."""
+
+    instrucciones_adicionales = models.TextField(
+        blank=True,
+        default="Mantén un tono profesional, claro y orientado a seguridad eléctrica industrial. Prioriza siempre la normativa chilena vigente y deriva a una asesora ante cualquier duda compleja.",
+    )
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Configuración del Asistente IA"
+
+    def __str__(self):
+        return f"Configuración Asistente ({self.actualizado_en:%Y-%m-%d %H:%M})"

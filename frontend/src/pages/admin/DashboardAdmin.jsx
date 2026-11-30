@@ -76,6 +76,30 @@ export default function DashboardAdmin() {
   const maximo30 = Math.max(1, ...porDia.map((d) => d.cantidad));
   const formatoDia = (f) => f.toLocaleDateString("es-CL", { day: "2-digit", month: "short" });
 
+  // Separar ranking de productos mas vendidos (aceptadas) vs mas solicitados (todas)
+  const conteoProductos = {};
+  solicitudes.forEach((s) => {
+    const items = s.items || s.lineas || s.detalles || [];
+    const esAceptada = s.estado === "aceptada" || s.estado === "Aceptada";
+    items.forEach((it) => {
+      const nombre = it.producto_nombre || it.producto?.nombre || it.nombre || "Producto sin nombre";
+      const codigo = it.producto_codigo || it.producto?.codigo || it.codigo || "";
+      const clave = codigo || nombre;
+      const cant = Number(it.cantidad) || 1;
+      if (!conteoProductos[clave]) {
+        conteoProductos[clave] = { nombre, codigo, total: 0, vendidas: 0 };
+      }
+      conteoProductos[clave].total += cant;
+      if (esAceptada) conteoProductos[clave].vendidas += cant;
+    });
+  });
+
+  const topVendidos = Object.values(conteoProductos)
+    .filter((x) => x.vendidas > 0)
+    .sort((a, b) => b.vendidas - a.vendidas)
+    .slice(0, 6);
+  const maxVendidos = Math.max(1, ...topVendidos.map((x) => x.vendidas));
+
   return (
     <div className="max-w-6xl space-y-8">
       <div>
@@ -143,18 +167,23 @@ export default function DashboardAdmin() {
           </p>
         ) : (
           <>
-            <div className="flex items-end gap-1 h-28">
+            <div className="flex items-end gap-1 h-36 pt-5">
               {porDia.map((d, i) => (
                 <div
                   key={i}
-                  className="flex-1 flex flex-col justify-end h-full"
+                  className="flex-1 flex flex-col items-center justify-end h-full"
                   title={`${formatoDia(d.fecha)}: ${d.cantidad}`}
                 >
+                  {d.cantidad > 0 && (
+                    <span className="text-[11px] font-bold text-[#0b192c] leading-none mb-1">
+                      {d.cantidad}
+                    </span>
+                  )}
                   <div
                     className={`w-full rounded-t ${
                       d.cantidad > 0 ? "bg-[#facc15]" : "bg-slate-100"
                     }`}
-                    style={{ height: `${d.cantidad > 0 ? Math.max(8, (d.cantidad / maximo30) * 100) : 4}%` }}
+                    style={{ height: `${d.cantidad > 0 ? Math.max(10, (d.cantidad / maximo30) * 100) : 4}%` }}
                   />
                 </div>
               ))}
@@ -168,6 +197,57 @@ export default function DashboardAdmin() {
       </section>
 
       {/* Tabla de últimas solicitudes */}
+      <section className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+            <div>
+              <h2 className="font-extrabold text-[#0b192c] text-base">
+                Productos más vendidos
+              </h2>
+              <p className="text-xs text-slate-500">
+                Unidades en cotizaciones aceptadas (ideal para destacar)
+              </p>
+            </div>
+            <Link
+              to="/admin/productos"
+              className="inline-flex items-center gap-1.5 bg-white border border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50 text-xs font-semibold px-3.5 py-1.5 rounded-full shadow-sm transition"
+            >
+              Destacar →
+            </Link>
+          </div>
+
+          {topVendidos.length === 0 ? (
+            <p className="text-sm text-slate-500">
+              Aún no hay productos con ventas cerradas.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {topVendidos.map((prod) => (
+                <div key={prod.codigo || prod.nombre} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-[#0b192c] truncate pr-2">
+                      {prod.nombre}
+                      {prod.codigo && (
+                        <span className="ml-1.5 font-normal text-slate-400">
+                          ({prod.codigo})
+                        </span>
+                      )}
+                    </span>
+                    <span className="font-bold text-green-700 shrink-0">
+                      {prod.vendidas} unid.
+                    </span>
+                  </div>
+                  <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-green-600 rounded-full transition-all"
+                      style={{ width: `${Math.max(8, (prod.vendidas / maxVendidos) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
       <section className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
           <h2 className="font-extrabold text-[#0b192c] text-base">

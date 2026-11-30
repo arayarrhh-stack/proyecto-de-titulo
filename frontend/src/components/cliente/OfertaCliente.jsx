@@ -20,6 +20,7 @@ function describirVariante(l) {
 
 export default function OfertaCliente({ oferta, estado, onRespondida }) {
   const [oc, setOc] = useState("");
+  const [comprobante, setComprobante] = useState(null);
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [confirmandoRechazo, setConfirmandoRechazo] = useState(false);
@@ -42,7 +43,11 @@ export default function OfertaCliente({ oferta, estado, onRespondida }) {
   function aceptar(e) {
     e.preventDefault();
     if (!oc.trim()) return setError("Ingresa el número de tu orden de compra para aceptar.");
-    responder({ accion: "aceptar", oc_cliente_numero: oc.trim() });
+    const datos = new FormData();
+    datos.append("accion", "aceptar");
+    datos.append("oc_cliente_numero", oc.trim());
+    if (comprobante) datos.append("comprobante_tributario", comprobante);
+    responder(datos);
   }
 
 
@@ -125,6 +130,21 @@ export default function OfertaCliente({ oferta, estado, onRespondida }) {
               className="w-full max-w-xs border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               placeholder="OC-12345"
             />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-slate-600 mb-1">
+              Documento tributario / comprobante (foto o PDF, opcional)
+            </label>
+            <input
+              type="file"
+              accept="image/*,.pdf"
+              onChange={(e) => setComprobante(e.target.files?.[0] ?? null)}
+              className="block w-full max-w-md text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-md file:border file:border-slate-300 file:bg-slate-50 file:text-slate-700 hover:file:bg-slate-100"
+            />
+            {comprobante && (
+              <p className="text-xs text-slate-500 mt-1">Adjunto: {comprobante.name}</p>
+            )}
           </div>
 
           {error && (

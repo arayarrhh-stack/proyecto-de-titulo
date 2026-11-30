@@ -66,3 +66,37 @@ class ConsultarOrientadorView(APIView):
             historial=historial,
         )
         return Response(resultado, status=status.HTTP_200_OK)
+
+
+class ConfiguracionAsistenteView(APIView):
+    """RF 042: permite a administracion leer y actualizar las instrucciones del asistente."""
+
+    from rest_framework.permissions import IsAuthenticated
+    permission_classes = [IsAuthenticated]
+
+    def _es_admin(self, user):
+        return bool(user and (user.is_staff or getattr(user, "rol", "") == "administradora"))
+
+    def get(self, request):
+        if not self._es_admin(request.user):
+            return Response({"detalle": "Solo administración puede ver la configuración."}, status=status.HTTP_403_FORBIDDEN)
+        from .models import ConfiguracionAsistente
+        cfg, _ = ConfiguracionAsistente.objects.get_or_create(id=1)
+        return Response({
+            "instrucciones_adicionales": cfg.instrucciones_adicionales,
+            "actualizado_en": cfg.actualizado_en,
+        })
+
+    def put(self, request):
+        if not self._es_admin(request.user):
+            return Response({"detalle": "Solo administración puede editar la configuración."}, status=status.HTTP_403_FORBIDDEN)
+        from .models import ConfiguracionAsistente
+        texto = str(request.data.get("instrucciones_adicionales", "")).strip()
+        cfg, _ = ConfiguracionAsistente.objects.get_or_create(id=1)
+        cfg.instrucciones_adicionales = texto
+        cfg.save()
+        return Response({
+            "instrucciones_adicionales": cfg.instrucciones_adicionales,
+            "actualizado_en": cfg.actualizado_en,
+            "mensaje": "Instrucciones actualizadas correctamente.",
+        })

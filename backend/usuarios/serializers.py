@@ -45,9 +45,14 @@ class RegistroClienteSerializer(serializers.Serializer):
         return normalizar_rut(value)
 
     def validate_password(self, value):
-        if not re.search(r"[A-Z]", value) or not re.search(r"\d", value):
+        if (
+            not re.search(r"[A-Z]", value)
+            or not re.search(r"[a-z]", value)
+            or not re.search(r"\d", value)
+            or not re.search(r"[^A-Za-z0-9\s]", value)
+        ):
             raise serializers.ValidationError(
-                "La contraseña debe tener al menos una mayúscula y un número."
+                "La contraseña debe tener al menos una mayúscula, una minúscula, un número y un carácter especial."
             )
         return value
 

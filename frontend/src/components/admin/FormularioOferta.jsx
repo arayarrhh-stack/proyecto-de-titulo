@@ -96,7 +96,7 @@ export default function FormularioOferta({ solicitud, onEmitida, onCancelar }) {
       return setError(`La oferta no puede durar más que la cotización del proveedor (hasta ${cot.fecha_vigencia}).`);
     }
     const dias = Number(plazo);
-    if (!Number.isInteger(dias) || dias <= 0) return setError("El plazo de entrega debe ser un número de días mayor a cero.");
+    if (!Number.isInteger(dias) || dias <= 0 || dias > 30) return setError("El plazo de entrega debe ser entre 1 y 30 días.");
     if (!condiciones.trim()) return setError("Indica las condiciones comerciales.");
 
     const parametros_lineas = [];
@@ -132,7 +132,7 @@ export default function FormularioOferta({ solicitud, onEmitida, onCancelar }) {
   }
 
   return (
-    <form onSubmit={enviar} className="space-y-4">
+    <form onSubmit={enviar} noValidate className="space-y-4">
       <div>
         <h3 className="font-semibold text-slate-800">Emitir oferta al cliente</h3>
         <p className="text-xs text-slate-500">
@@ -167,7 +167,7 @@ export default function FormularioOferta({ solicitud, onEmitida, onCancelar }) {
                   inputMode="decimal"
                   className={campo}
                   value={margenDe(p)}
-                  onChange={(e) => setMargenes((m) => ({ ...m, [p.id]: e.target.value }))}
+                  onChange={(e) => { const v = e.target.value.replace(",", ".").replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1"); setMargenes((m) => ({ ...m, [p.id]: v })); }}
                 />
               </div>
               <div>
@@ -176,7 +176,7 @@ export default function FormularioOferta({ solicitud, onEmitida, onCancelar }) {
                   inputMode="decimal"
                   className={campo}
                   value={recargoDe(p)}
-                  onChange={(e) => setRecargos((r) => ({ ...r, [p.id]: e.target.value }))}
+                  onChange={(e) => setRecargos((r) => ({ ...r, [p.id]: e.target.value.replace(/\D/g, "") }))}
                 />
               </div>
               <div className="text-right">
@@ -211,7 +211,7 @@ export default function FormularioOferta({ solicitud, onEmitida, onCancelar }) {
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-600 mb-1">Plazo de entrega (días)</label>
-          <input type="number" min="1" className={campo} value={plazo} onChange={(e) => setPlazo(e.target.value)} />
+          <input type="text" inputMode="numeric" maxLength={2} className={campo} value={plazo} onChange={(e) => { const v = e.target.value.replace(/\D/g, ""); setPlazo(v === "" ? "" : String(Math.min(30, Number(v)))); }} />
         </div>
       </div>
 

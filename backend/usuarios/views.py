@@ -110,15 +110,12 @@ class CsrfView(APIView):
         return Response({"mensaje": "ok"})
 
 
+@method_decorator(csrf_protect, name="dispatch")
 class LoginView(APIView):
     """Inicia sesión con correo y contraseña y devuelve el perfil con su rol."""
 
     permission_classes = [AllowAny]
     authentication_classes = []
-
-    @method_decorator(csrf_exempt)
-    def dispatch(self, request, *args, **kwargs):
-        return super().dispatch(request, *args, **kwargs)
 
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
@@ -164,9 +161,13 @@ class VerificarCorreoView(APIView):
         except ValueError as exc:
             return Response({"detalle": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
-        if not usuario.correo_verificado:
-            usuario.correo_verificado = True
-            usuario.save(update_fields=["correo_verificado"])
+        if usuario.correo_verificado:
+            return Response(
+                {"detalle": "Este enlace ya fue utilizado. Tu cuenta ya está activada."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        usuario.correo_verificado = True
+        usuario.save(update_fields=["correo_verificado"])
         return Response(
             {"mensaje": "Tu cuenta fue activada. Ya puedes iniciar sesión."},
             status=status.HTTP_200_OK,

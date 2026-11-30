@@ -50,8 +50,31 @@ export async function pedir(ruta, { metodo = "GET", cuerpo } = {}) {
 
   if (!respuesta.ok) {
     let mensaje = "Ocurrió un error. Inténtalo nuevamente.";
-    if (respuesta.status >= 500) mensaje = "Error del servidor. ¿Está corriendo el backend?";
-    else if (datos?.detalle || datos?.detail) mensaje = datos.detalle || datos.detail;
+    if (respuesta.status >= 500) {
+      mensaje = "Error del servidor. ¿Está corriendo el backend?";
+    } else if (datos?.detalle || datos?.detail) {
+      mensaje = datos.detalle || datos.detail;
+    } else if (datos && typeof datos === "object") {
+      const etiquetas = {
+        codigo: "Código SKU",
+        sku: "Código SKU",
+        nombre: "Nombre del producto",
+        descripcion_tecnica: "Descripción técnica",
+        descripcion: "Descripción técnica",
+        normativa: "Normativa",
+        categoria: "Categoría",
+        precio_interno: "Precio interno",
+        non_field_errors: "",
+      };
+      const partes = Object.entries(datos).flatMap(([campo, valor]) => {
+        const textos = Array.isArray(valor) ? valor : [valor];
+        const prefijo = etiquetas[campo] !== undefined ? etiquetas[campo] : campo;
+        return textos
+          .filter((t) => typeof t === "string" && t.trim())
+          .map((t) => (prefijo ? `${prefijo}: ${t}` : t));
+      });
+      if (partes.length > 0) mensaje = partes.join(" | ");
+    }
     throw new ErrorApi(mensaje, respuesta.status, datos);
   }
   return datos;

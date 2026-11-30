@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
-from .models import MensajeContacto
+from .models import Notificacion, MensajeContacto
 
 from asistente_ia.models import Conversacion, SolicitudAsesoria
 from cotizaciones.models import EstadoSolicitud, LineaSolicitud, Pedido, Solicitud
@@ -107,7 +107,7 @@ class TableroComercialAnaliticaView(APIView):
 
 
 class AnaliticaAsistenteView(APIView):
-    """HU-41 y RF-57: temas y derivaciones más frecuentes a partir de la bitácora anonimizada."""
+    """RF 041: analitica de requerimientos comunes y bitacora anonimizada del asistente."""
 
     permission_classes = [IsAuthenticated]
 
@@ -116,7 +116,7 @@ class AnaliticaAsistenteView(APIView):
             return Response(status=status.HTTP_403_FORBIDDEN)
 
         total_conversaciones = Conversacion.objects.count()
-        total_derivadas = Conversacion.objects.filter(derivado_a_asesora=True).count()
+        total_derivadas = Conversacion.objects.filter(derivacion=True).count()
         tasa_derivacion = (
             round((total_derivadas / total_conversaciones) * 100, 2)
             if total_conversaciones > 0
@@ -124,17 +124,34 @@ class AnaliticaAsistenteView(APIView):
         )
 
         reglas_frecuentes = list(
-            Conversacion.objects.exclude(regla_aplicada__isnull=True)
-            .values("regla_aplicada__codigo", "regla_aplicada__resultado")
+            Conversacion.objects.exclude(regla_codigo="")
+            .values("regla_codigo")
             .annotate(frecuencia=Count("id"))
-            .order_by("-frecuencia")[:5]
+            .order_by("-frecuencia")[:6]
         )
 
-        motivos_derivacion = list(
-            SolicitudAsesoria.objects.values("motivo_derivacion")
+        decisiones_frecuentes = list(
+            Conversacion.objects.values("decision")
             .annotate(frecuencia=Count("id"))
-            .order_by("-frecuencia")[:5]
+            .order_by("-frecuencia")
         )
+
+        bitacora = []
+        for c in Conversacion.objects.all()[:25]:
+            ant = c.antecedentes if isinstance(c.antecedentes, dict) else {}
+            resumen = ant.get("tarea") or ant.get("consulta") or ant.get("descripcion") or ""
+            voltaje = ant.get("voltaje") or ant.get("tension") or ""
+            bitacora.append({
+                "id": c.id,
+                "sesion": f"anon-{str(c.sesion_anonima)[:8]}",
+                "regla_codigo": c.regla_codigo or "Sin regla",
+                "decision": c.decision,
+                "derivacion": c.derivacion,
+                "voltaje": voltaje,
+                "resumen": str(resumen)[:140],
+                "tiempo_respuesta_ms": c.tiempo_respuesta_ms,
+                "creado_en": c.creado_en,
+            })
 
         return Response(
             {
@@ -142,11 +159,11 @@ class AnaliticaAsistenteView(APIView):
                 "total_derivaciones": total_derivadas,
                 "tasa_derivacion_porcentaje": tasa_derivacion,
                 "reglas_mas_aplicadas": reglas_frecuentes,
-                "motivos_derivacion_frecuentes": motivos_derivacion,
+                "decisiones_frecuentes": decisiones_frecuentes,
+                "bitacora_reciente": bitacora,
             },
             status=status.HTTP_200_OK,
         )
-
 
 class ContactoInstitucionalView(APIView):
     """HU-18 y RF-24: datos institucionales (misión, visión) y formulario protegido contra bots."""

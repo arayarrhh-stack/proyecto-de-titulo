@@ -1,9 +1,12 @@
-﻿import { useEffect, useState } from "react";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { verificarCorreo, reenviarVerificacion } from "../../services/auth";
+
+const CANAL_VERIFICACION = "acomse_verificacion_correo";
 
 function VerificarCorreo() {
   const { state } = useLocation();
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const token = params.get("token");
   const email = state?.email;
@@ -16,6 +19,19 @@ function VerificarCorreo() {
   const [aviso, setAviso] = useState("");
   const [errorReenvio, setErrorReenvio] = useState("");
 
+  // Pestana original ("pendiente"): escucha cuando se activa desde el correo y redirige al login
+  useEffect(() => {
+    if (token || typeof BroadcastChannel === "undefined") return;
+    const canal = new BroadcastChannel(CANAL_VERIFICACION);
+    canal.onmessage = (event) => {
+      if (event.data?.tipo === "CUENTA_ACTIVADA") {
+        navigate("/login", { replace: true });
+      }
+    };
+    return () => canal.close();
+  }, [token, navigate]);
+
+  // Pestana abierta desde el correo (con token): valida una sola vez y avisa a la pestana original
   useEffect(() => {
     if (!token) return;
     let activo = true;
@@ -24,6 +40,12 @@ function VerificarCorreo() {
         if (!activo) return;
         setEstado("activada");
         setMensaje(r.mensaje);
+        if (typeof BroadcastChannel !== "undefined") {
+          const canal = new BroadcastChannel(CANAL_VERIFICACION);
+          canal.postMessage({ tipo: "CUENTA_ACTIVADA" });
+          canal.close();
+        }
+        window.close();
       })
       .catch((e) => {
         if (!activo) return;

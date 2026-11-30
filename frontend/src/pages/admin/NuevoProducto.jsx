@@ -21,6 +21,8 @@ const CATEGORIAS_DEFECTO = [
 ];
 
 const TALLAS_CHILENAS = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"];
+const TALLAS_CALZADO = Array.from({ length: 19 }, (_, i) => String(34 + i));
+const TALLAS_STANDAR = ["STANDAR"];
 
 const COLORES_DISPONIBLES = [
   { nombre: "Negro", hex: "#111827" },
@@ -49,88 +51,172 @@ function leerCategoriasLocales() {
   return CATEGORIAS_DEFECTO;
 }
 
-function archivoABase64(archivo) {
-  return new Promise((resolve, reject) => {
-    if (!archivo) return resolve(null);
-    const lector = new FileReader();
-    lector.onload = () => resolve(lector.result);
-    lector.onerror = reject;
-    lector.readAsDataURL(archivo);
-  });
+function dividirSku(codigo = "") {
+  const limpio = String(codigo || "").trim().toUpperCase();
+  if (!limpio) return { letras: "", numero: "" };
+  if (limpio.includes("-")) {
+    const [parteLetras, ...resto] = limpio.split("-");
+    return {
+      letras: parteLetras.replace(/[^A-Z]/g, "").slice(0, 3),
+      numero: resto.join("").replace(/\D/g, "").slice(0, 6),
+    };
+  }
+  const match = limpio.match(/^([A-Z]{1,3})(\d*)/);
+  return {
+    letras: match ? match[1] : "",
+    numero: match ? match[2].slice(0, 6) : "",
+  };
 }
 
-// Selector cerrado de Tallas chilenas (evita traducción automática y texto inválido)
-function SelectorTallas({ valores, setValores }) {
-  function alternar(talla) {
-    setValores((prev) =>
+function SelectorVariantes({ tallas, setTallas, colores, setColores }) {
+  const [pestana, setPestana] = useState("ropa");
+
+  function alternarTalla(talla) {
+    setTallas((prev) =>
       prev.includes(talla) ? prev.filter((v) => v !== talla) : [...prev, talla]
     );
   }
 
-  return (
-    <div>
-      <label className="block text-xs font-bold text-slate-600 mb-1.5">
-        Tallas disponibles (Chile)
-      </label>
-      <div className="flex flex-wrap gap-1.5" translate="no">
-        {TALLAS_CHILENAS.map((t) => {
-          const activa = valores.includes(t);
-          return (
-            <button
-              key={t}
-              type="button"
-              translate="no"
-              onClick={() => alternar(t)}
-              className={`notranslate px-3 py-1.5 rounded-lg text-xs font-extrabold border transition ${
-                activa
-                  ? "bg-[#0b192c] text-[#facc15] border-[#0b192c]"
-                  : "bg-white text-slate-700 border-slate-300 hover:border-[#0b192c]"
-              }`}
-            >
-              {t}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-// Selector cerrado de Colores reales
-function SelectorColores({ valores, setValores }) {
-  function alternar(color) {
-    setValores((prev) =>
+  function alternarColor(color) {
+    setColores((prev) =>
       prev.includes(color) ? prev.filter((v) => v !== color) : [...prev, color]
     );
   }
 
+  const cantRopa = tallas.filter((t) => TALLAS_CHILENAS.includes(t)).length;
+  const cantCalzado = tallas.filter((t) => TALLAS_CALZADO.includes(t)).length;
+  const cantStandar = tallas.filter((t) => TALLAS_STANDAR.includes(t)).length;
+  const cantColores = colores.length;
+
+  const tabs = [
+    { id: "ropa", etiqueta: "Tallas ropa / guantes", cuenta: cantRopa },
+    { id: "calzado", etiqueta: "Tallas calzado (34–52)", cuenta: cantCalzado },
+    { id: "standar", etiqueta: "Standar", cuenta: cantStandar },
+    { id: "colores", etiqueta: "Colores", cuenta: cantColores },
+  ];
+
   return (
-    <div>
-      <label className="block text-xs font-bold text-slate-600 mb-1.5">
-        Colores disponibles
-      </label>
-      <div className="flex flex-wrap gap-1.5">
-        {COLORES_DISPONIBLES.map((c) => {
-          const activo = valores.includes(c.nombre);
+    <div className="border border-slate-200 rounded-xl overflow-hidden bg-slate-50/60">
+      <div className="flex flex-wrap border-b border-slate-200 bg-white">
+        {tabs.map((tab) => {
+          const activa = pestana === tab.id;
           return (
             <button
-              key={c.nombre}
+              key={tab.id}
               type="button"
-              onClick={() => alternar(c.nombre)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${
-                activo
-                  ? "bg-[#0b192c] text-[#facc15] border-[#0b192c]"
-                  : "bg-white text-slate-700 border-slate-300 hover:border-[#0b192c]"
+              onClick={() => setPestana(tab.id)}
+              className={`flex-1 min-w-[140px] px-3 py-2.5 text-xs font-bold flex items-center justify-center gap-2 border-b-2 transition ${
+                activa
+                  ? "border-[#0b192c] text-[#0b192c] bg-slate-50/80"
+                  : "border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-50"
               }`}
             >
-              <span
-                className="w-3 h-3 rounded-full border border-slate-300 shrink-0"
-                style={{ backgroundColor: c.hex }}
-              />
-              {c.nombre}
+              <span>{tab.etiqueta}</span>
+              {tab.cuenta > 0 && (
+                <span className="bg-[#0b192c] text-[#facc15] text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">
+                  {tab.cuenta}
+                </span>
+              )}
             </button>
           );
         })}
+      </div>
+
+      <div className="p-4">
+        {pestana === "ropa" && (
+          <div className="flex flex-wrap gap-1.5" translate="no">
+            {TALLAS_CHILENAS.map((t) => {
+              const activa = tallas.includes(t);
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  translate="no"
+                  onClick={() => alternarTalla(t)}
+                  className={`notranslate px-3 py-1.5 rounded-lg text-xs font-extrabold border transition ${
+                    activa
+                      ? "bg-[#0b192c] text-[#facc15] border-[#0b192c]"
+                      : "bg-white text-slate-700 border-slate-300 hover:border-[#0b192c]"
+                  }`}
+                >
+                  {t}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {pestana === "calzado" && (
+          <div className="flex flex-wrap gap-1.5" translate="no">
+            {TALLAS_CALZADO.map((t) => {
+              const activa = tallas.includes(t);
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  translate="no"
+                  onClick={() => alternarTalla(t)}
+                  className={`notranslate w-11 py-1.5 rounded-lg text-xs font-extrabold border transition ${
+                    activa
+                      ? "bg-[#0b192c] text-[#facc15] border-[#0b192c]"
+                      : "bg-white text-slate-700 border-slate-300 hover:border-[#0b192c]"
+                  }`}
+                >
+                  {t}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {pestana === "standar" && (
+          <div className="flex flex-wrap gap-1.5" translate="no">
+            {TALLAS_STANDAR.map((t) => {
+              const activa = tallas.includes(t);
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  translate="no"
+                  onClick={() => alternarTalla(t)}
+                  className={`notranslate px-4 py-1.5 rounded-lg text-xs font-extrabold border transition ${
+                    activa
+                      ? "bg-[#0b192c] text-[#facc15] border-[#0b192c]"
+                      : "bg-white text-slate-700 border-slate-300 hover:border-[#0b192c]"
+                  }`}
+                >
+                  {t}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {pestana === "colores" && (
+          <div className="flex flex-wrap gap-1.5">
+            {COLORES_DISPONIBLES.map((c) => {
+              const activo = colores.includes(c.nombre);
+              return (
+                <button
+                  key={c.nombre}
+                  type="button"
+                  onClick={() => alternarColor(c.nombre)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${
+                    activo
+                      ? "bg-[#0b192c] text-[#facc15] border-[#0b192c]"
+                      : "bg-white text-slate-700 border-slate-300 hover:border-[#0b192c]"
+                  }`}
+                >
+                  <span
+                    className="w-3 h-3 rounded-full border border-slate-300 shrink-0"
+                    style={{ backgroundColor: c.hex }}
+                  />
+                  {c.nombre}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -142,11 +228,9 @@ function NuevoProducto() {
   const navigate = useNavigate();
 
   const [categorias, setCategorias] = useState(leerCategoriasLocales);
-  const [mostrarNuevaCat, setMostrarNuevaCat] = useState(false);
-  const [nuevaCatNombre, setNuevaCatNombre] = useState("");
-  const [nuevaCatFoto, setNuevaCatFoto] = useState(null);
 
-  const [codigo, setCodigo] = useState("");
+  const [skuLetras, setSkuLetras] = useState("");
+  const [skuNumero, setSkuNumero] = useState("");
   const [nombre, setNombre] = useState("");
   const [categoriaId, setCategoriaId] = useState(() => leerCategoriasLocales()[0]?.id || "1");
   const [descripcion, setDescripcion] = useState("");
@@ -164,11 +248,9 @@ function NuevoProducto() {
   const [error, setError] = useState("");
   const [guardado, setGuardado] = useState(false);
 
-  // Vistas previas de las fotos nuevas (se liberan al cambiar la lista)
   const previas = useMemo(() => fotos.map((f) => URL.createObjectURL(f)), [fotos]);
   useEffect(() => () => previas.forEach((u) => URL.revokeObjectURL(u)), [previas]);
 
-  const inputFotoRef = useRef(null);
   const inputFichaRef = useRef(null);
 
   // Sincroniza categorías locales con las del backend si existen
@@ -176,17 +258,15 @@ function NuevoProducto() {
     listarCategorias()
       .then((remotas) => {
         if (!Array.isArray(remotas) || remotas.length === 0) return;
-        setCategorias((locales) => {
-          const nombresLocales = new Set(locales.map((c) => c.nombre.toLowerCase()));
-          const idsLocales = new Set(locales.map((c) => String(c.id)));
-          const extras = remotas
-            .filter(
-              (r) =>
-                !nombresLocales.has((r.nombre || "").toLowerCase()) &&
-                !idsLocales.has(String(r.id))
-            )
-            .map((r) => ({ id: String(r.id), nombre: r.nombre, imagen: "/img/portada/cat-1.png" }));
-          return [...locales, ...extras];
+        const normalizadas = remotas.map((r) => ({
+          id: String(r.id),
+          nombre: r.nombre,
+          imagen: r.imagen || "/img/portada/cat-1.png",
+        }));
+        setCategorias(normalizadas);
+        setCategoriaId((actual) => {
+          const existe = normalizadas.some((c) => String(c.id) === String(actual));
+          return existe ? String(actual) : String(normalizadas[0].id);
         });
       })
       .catch(() => {});
@@ -200,8 +280,10 @@ function NuevoProducto() {
         setError("No se encontró el producto solicitado.");
         return;
       }
-      setCodigo(prod.codigo || "");
-      setNombre(prod.nombre || "");
+      const { letras, numero } = dividirSku(prod.codigo);
+      setSkuLetras(letras);
+      setSkuNumero(numero);
+      setNombre((prod.nombre || "").toUpperCase());
       setCategoriaId(String(prod.categoriaId || "1"));
       setDescripcion(prod.ficha?.descripcion || "");
       setClaseDielectrica(prod.ficha?.claseDielectrica || "0");
@@ -215,35 +297,6 @@ function NuevoProducto() {
       setFichaActual(prod.fichaImagen || null);
     });
   }, [id, modoEdicion]);
-
-  // Crea una nueva categoría con foto y la selecciona automáticamente
-  async function crearNuevaCategoria() {
-    const nombreLimpio = nuevaCatNombre.trim();
-    if (!nombreLimpio) return;
-
-    const imagenUrl = nuevaCatFoto
-      ? await archivoABase64(nuevaCatFoto)
-      : "/img/portada/cat-1.png";
-
-    const nueva = {
-      id: String(Date.now()),
-      nombre: nombreLimpio,
-      imagen: imagenUrl,
-    };
-
-    const actualizadas = [...categorias, nueva];
-    setCategorias(actualizadas);
-    try {
-      localStorage.setItem(CLAVE_CATEGORIAS, JSON.stringify(actualizadas));
-    } catch {
-      // ignora error de cuota
-    }
-
-    setCategoriaId(nueva.id);
-    setNuevaCatNombre("");
-    setNuevaCatFoto(null);
-    setMostrarNuevaCat(false);
-  }
 
   const MAX_FOTOS = 8;
 
@@ -287,8 +340,31 @@ function NuevoProducto() {
     e.preventDefault();
     setError("");
 
-    if (!modoEdicion && fotos.length === 0) {
-      setError("Agrega al menos una fotografía del producto.");
+    const letrasLimpias = skuLetras.trim().toUpperCase();
+    const numeroLimpio = skuNumero.trim();
+
+    if (!letrasLimpias || !numeroLimpio) {
+      setError("Completa las letras (m\u00e1x. 3) y el n\u00famero del c\u00f3digo SKU.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
+    if (!nombre.trim()) {
+      setError("Ingresa el nombre del producto.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
+    if (!descripcion.trim()) {
+      setError("Ingresa la descripci\u00f3n t\u00e9cnica del producto.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
+    const totalFotos = imagenesActuales.length + fotos.length + (imagenActual ? 1 : 0);
+    if (totalFotos === 0) {
+      setError("Agrega al menos una fotograf\u00eda del producto.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
     setEnviando(true);
@@ -296,8 +372,8 @@ function NuevoProducto() {
     try {
       const catObj = categorias.find((c) => String(c.id) === String(categoriaId));
       const payload = {
-        codigo,
-        nombre,
+        codigo: `${letrasLimpias}-${numeroLimpio}`,
+        nombre: nombre.trim().toUpperCase(),
         categoriaId,
         categoriaNombre: catObj ? catObj.nombre : "Guantes dieléctricos",
         descripcion,
@@ -325,7 +401,8 @@ function NuevoProducto() {
             `El producto se creó, pero las fotos no se subieron: ${resultado.errorFotos}. Edítalo para subirlas de nuevo.`
           );
         }
-        setCodigo("");
+        setSkuLetras("");
+        setSkuNumero("");
         setNombre("");
         setDescripcion("");
         setTensionMaxUso("");
@@ -335,7 +412,13 @@ function NuevoProducto() {
         quitarFicha();
       }
     } catch (err) {
-      setError(err.message || "No se pudo guardar el producto.");
+      const raw = err?.message || "";
+      const esDuplicado = /already exists|unique|ya existe|duplicad/i.test(raw);
+      const mensajeFinal = esDuplicado
+        ? `Ya existe un producto registrado con el c\u00f3digo SKU ${letrasLimpias}-${numeroLimpio}.`
+        : raw || "No se pudo guardar el producto.";
+      setError(mensajeFinal);
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } finally {
       setEnviando(false);
     }
@@ -348,6 +431,7 @@ function NuevoProducto() {
     <div className="min-h-[calc(100vh-8rem)] flex items-center justify-center bg-slate-50 p-6">
       <form
         onSubmit={handleSubmit}
+        noValidate
         className="bg-white border border-slate-200 p-8 rounded-2xl shadow-sm w-full max-w-2xl space-y-5"
       >
         <div>
@@ -375,7 +459,7 @@ function NuevoProducto() {
                 onClick={() => navigate("/admin/productos")}
                 className="bg-green-700 text-white px-4 py-1.5 rounded-full hover:bg-green-800 transition"
               >
-                Ver en gestión de productos →
+                Ver en gestión de productos {"\u{2192}"}
               </button>
             </div>
           </div>
@@ -387,20 +471,41 @@ function NuevoProducto() {
           </div>
         )}
 
+        {/* SKU dividido en dos celdas (máx. 3 letras + guion automático + código) y Nombre en mayúsculas */}
         <div className="grid sm:grid-cols-3 gap-4">
           <div>
             <label className="block text-xs font-bold text-slate-600 mb-1">
               Código SKU
             </label>
-            <input
-              type="text"
-              value={codigo}
-              onChange={(e) => setCodigo(e.target.value)}
-              className={campo}
-              placeholder="Ej: GD-05"
-              required
-            />
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                value={skuLetras}
+                onChange={(e) =>
+                  setSkuLetras(e.target.value.replace(/[^a-zA-Z]/g, "").toUpperCase().slice(0, 3))
+                }
+                maxLength={3}
+                className={`${campo} uppercase text-center font-bold tracking-wider`}
+                placeholder="ABC"
+                aria-label="Letras del SKU"
+                required
+              />
+              <span className="text-slate-400 font-extrabold select-none">-</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={skuNumero}
+                onChange={(e) =>
+                  setSkuNumero(e.target.value.replace(/\D/g, "").slice(0, 6))
+                }
+                className={`${campo} text-center font-bold`}
+                placeholder="001"
+                aria-label="Número del SKU"
+                required
+              />
+            </div>
           </div>
+
           <div className="sm:col-span-2">
             <label className="block text-xs font-bold text-slate-600 mb-1">
               Nombre del producto
@@ -408,29 +513,20 @@ function NuevoProducto() {
             <input
               type="text"
               value={nombre}
-              onChange={(e) => setNombre(e.target.value)}
-              className={campo}
-              placeholder="Ej: Guantes dieléctricos clase 0"
+              onChange={(e) => setNombre(e.target.value.toUpperCase())}
+              className={`${campo} uppercase`}
+              placeholder="EJ: GUANTES DIELÉCTRICOS CLASE 0"
               required
             />
           </div>
         </div>
 
-        {/* Categoría + Botón para crear nueva categoría */}
+        {/* Categoría, Clase dieléctrica y Tensión */}
         <div className="grid sm:grid-cols-3 gap-4">
           <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="block text-xs font-bold text-slate-600">
-                Categoría
-              </label>
-              <button
-                type="button"
-                onClick={() => setMostrarNuevaCat((v) => !v)}
-                className="text-[11px] font-bold text-blue-700 hover:underline"
-              >
-                {mostrarNuevaCat ? "Cancelar" : "+ Nueva"}
-              </button>
-            </div>
+            <label className="block text-xs font-bold text-slate-600 mb-1">
+              Categoría
+            </label>
             <select
               value={categoriaId}
               onChange={(e) => setCategoriaId(e.target.value)}
@@ -483,42 +579,13 @@ function NuevoProducto() {
           </div>
         </div>
 
-        {/* Mini-panel desplegable para crear nueva categoría con foto */}
-        {mostrarNuevaCat && (
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
-            <p className="text-xs font-extrabold text-[#0b192c]">
-              Crear nueva categoría
-            </p>
-            <div className="grid sm:grid-cols-2 gap-3">
-              <input
-                type="text"
-                value={nuevaCatNombre}
-                onChange={(e) => setNuevaCatNombre(e.target.value)}
-                placeholder="Ej: Señalética eléctrica"
-                className={campo}
-              />
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => setNuevaCatFoto(e.target.files[0] || null)}
-                className="w-full text-xs text-slate-600 self-center"
-              />
-            </div>
-            <button
-              type="button"
-              onClick={crearNuevaCategoria}
-              className="bg-[#0b192c] hover:bg-slate-800 text-[#facc15] text-xs font-bold px-4 py-2 rounded-lg transition"
-            >
-              Guardar y seleccionar categoría
-            </button>
-          </div>
-        )}
-
-        {/* Selectores cerrados de Tallas chilenas y Colores */}
-        <div className="grid sm:grid-cols-2 gap-4">
-          <SelectorTallas valores={tallas} setValores={setTallas} />
-          <SelectorColores valores={colores} setValores={setColores} />
-        </div>
+        {/* Pestañas ordenadas para Tallas (ropa/guantes + calzado 34–52) y Colores */}
+        <SelectorVariantes
+          tallas={tallas}
+          setTallas={setTallas}
+          colores={colores}
+          setColores={setColores}
+        />
 
         <div>
           <label className="block text-xs font-bold text-slate-600 mb-1">

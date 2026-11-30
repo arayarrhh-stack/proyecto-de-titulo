@@ -15,6 +15,7 @@ def enviar_correo_transaccional(
     usuario_destinatario=None,
     tipo_notificacion="general",
     max_reintentos=2,
+    contenido_html=None,
 ):
     """Envía un correo por API HTTPS con reintentos; ante fallo degrada sin bloquear (RNF-17)."""
     if usuario_destinatario and getattr(usuario_destinatario, "is_authenticated", False):
@@ -37,6 +38,8 @@ def enviar_correo_transaccional(
         "subject": asunto,
         "textContent": contenido_texto,
     }
+    if contenido_html:
+        payload["htmlContent"] = contenido_html
     body_bytes = json.dumps(payload).encode("utf-8")
 
     intentos = 0

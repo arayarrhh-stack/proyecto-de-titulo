@@ -68,7 +68,7 @@ class RegistroTests(TestCase):
             "cargo": "Jefa de compras",
             "correo": "maria@electricanorte.cl",
             "telefono": "+56911112222",
-            "password": "Clave1234",
+            "password": "Clave1234!",
             "acepta_politica": True,
         }
         base.update(cambios)

@@ -1,8 +1,95 @@
 ﻿import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { consultarAsistente } from "../../services/asistente";
+import { enviarMensaje } from "../../services/mensajes";
 import { listarProductos } from "../../services/catalogo";
 import { useCotizacion } from "../../context/CotizacionContext";
+
+function FormularioDerivacion({ solicitudId, orientacion, antecedentes }) {
+  const [nombre, setNombre] = useState("");
+  const [email, setEmail] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [enviado, setEnviado] = useState(false);
+  const [error, setError] = useState("");
+
+  async function enviar(e) {
+    e.preventDefault();
+    setError("");
+    if (!nombre.trim()) return setError("Ingresa tu nombre.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      return setError("Ingresa un correo válido.");
+    }
+    setEnviando(true);
+    try {
+      await enviarMensaje({
+        nombre: nombre.trim(),
+        empresa: "Derivación Asistente IA",
+        rutEmpresa: "",
+        email: email.trim(),
+        asunto: "Asesoría Técnica IA",
+        sucursal: "Web",
+        mensaje: [
+          `Solicitud de asesoría N° ${solicitudId ?? "S/N"} derivada desde el chat IA.`,
+          antecedentes
+            ? [
+                `Trabajo: ${antecedentes.tarea || "No indicado"}`,
+                `Entorno: ${antecedentes.entorno || "No indicado"}`,
+                `Tensión: ${antecedentes.tension_maxima != null ? `${antecedentes.tension_maxima} V` : "No indicada"}`,
+                `Corriente: ${(antecedentes.tipo_corriente || "").toUpperCase() || "No indicada"}`,
+                `Riesgo de arco: ${antecedentes.riesgo_arco ? "Sí" : "No"}`,
+              ].join(" | ")
+            : null,
+          `Motivo: ${orientacion || "Sin detalle"}`,
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
+      });
+      setEnviado(true);
+    } catch (err) {
+      setError(err.message || "No se pudo enviar tu contacto.");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  if (enviado) {
+    return (
+      <p className="text-xs text-green-800 bg-green-50 border border-green-200 rounded-md p-2 mt-2">
+        Datos enviados. Nuestro equipo técnico te contactará a la brevedad.
+      </p>
+    );
+  }
+
+  return (
+    <form onSubmit={enviar} noValidate className="mt-2 bg-white border border-yellow-300 rounded-md p-2.5 space-y-2">
+      <p className="text-xs font-semibold text-slate-700">
+        Déjanos tu contacto para que una asesora te escriba:
+      </p>
+      <input
+        type="text"
+        placeholder="Tu nombre"
+        value={nombre}
+        onChange={(e) => setNombre(e.target.value)}
+        className="w-full border border-slate-300 rounded px-2.5 py-1.5 text-xs"
+      />
+      <input
+        type="email"
+        placeholder="Tu correo electrónico"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        className="w-full border border-slate-300 rounded px-2.5 py-1.5 text-xs"
+      />
+      {error && <p className="text-xs text-red-600">{error}</p>}
+      <button
+        type="submit"
+        disabled={enviando}
+        className="w-full bg-[#0b192c] text-white text-xs font-semibold py-1.5 rounded hover:bg-slate-800 disabled:opacity-50"
+      >
+        {enviando ? "Enviando..." : "Enviar datos a asesora"}
+      </button>
+    </form>
+  );
+}
 
 const AVISO =
   "Orientación técnica preliminar. No sustituye la evaluación de riesgos de un prevencionista ni constituye autorización para ejecutar el trabajo.";
@@ -18,7 +105,7 @@ const PREGUNTAS = {
 };
 
 const AYUDA = {
-  tarea: "Necesito que describas el trabajo para poder orientarte.",
+  tarea: "Este asistente está especializado únicamente en trabajos con riesgo eléctrico y EPP dieléctrico. Describe una tarea eléctrica (por ejemplo: mantención de un tablero eléctrico, empalme o red de media tensión).",
   entorno: "Cuéntame en qué entorno se realizará el trabajo.",
   tension: "No entendí la tensión. Escribe solo el número en voltios, sin símbolos ni decimales (por ejemplo: 13200).",
   corriente: "Responde si es corriente alterna (CA) o continua (CC).",
@@ -45,7 +132,14 @@ const OPCIONES = {
 function interpretar(paso, texto) {
   const t = texto.trim();
   if (!t) return { ok: false };
-  if (paso === "tarea") return { ok: true, valor: t.slice(0, 300) };
+  if (paso === "tarea") {
+    const esElectrico =
+      /el[eé]ctric|tablero|cable|tensi[oó]?n|volt|corriente|energ[ií]a|subestac|transformador|poste|l[ií]nea|circuito|interruptor|enchufe|motor|generador|luminaria|alumbrado|bater[ií]a|fotovoltaic|panel\s+solar|epp|guante|casco|diel[eé]ctric|aisl|arco|breaker|fusible|medidor|empalme|\bkv\b|\b\d+\s*v\b/i.test(
+        t
+      );
+    if (!esElectrico) return { ok: false };
+    return { ok: true, valor: t.slice(0, 300) };
+  }
   if (paso === "entorno") return { ok: true, valor: t.slice(0, 100) };
   if (paso === "tension") {
     const m = t.replace(/\./g, "").match(/^(\d+)\s*(v|volts?|voltios?)?$/i);
@@ -111,10 +205,13 @@ function Resultado({ r, agregados, onAgregar }) {
       )}
 
       {r.derivada_a_asesora && (
-        <p className="text-xs text-yellow-800 bg-yellow-100 rounded-md p-2">
-          Tu caso fue derivado a una asesora técnica (solicitud N° {r.solicitud_asesoria_id}). Mientras tanto,
-          no uses este resultado como autorización para ejecutar el trabajo.
-        </p>
+        <div className="text-xs text-yellow-800 bg-yellow-100 rounded-md p-2">
+          <p>
+            Tu caso fue derivado a una asesora técnica (solicitud N° {r.solicitud_asesoria_id}). Mientras tanto,
+            no uses este resultado como autorización para ejecutar el trabajo.
+          </p>
+          <FormularioDerivacion solicitudId={r.solicitud_asesoria_id} orientacion={r.orientacion} antecedentes={r.antecedentes} />
+        </div>
       )}
 
       {r.productos_sugeridos?.length > 0 && (

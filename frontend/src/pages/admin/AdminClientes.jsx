@@ -91,6 +91,7 @@ export default function AdminClientes() {
                   <th className="px-6 py-3">Teléfono</th>
                   <th className="px-6 py-3 text-center">Solicitudes</th>
                   <th className="px-6 py-3">Cuenta</th>
+                  <th className="px-6 py-3 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -120,6 +121,14 @@ export default function AdminClientes() {
                       >
                         {c.correo_verificado ? "Verificada" : "Sin verificar"}
                       </span>
+                    </td>
+                                      <td className="px-6 py-3 text-right">
+                      <Link
+                        to={`/admin/clientes/${c.id}`}
+                        className="inline-block bg-[#0b192c] text-white text-xs font-semibold px-3 py-1.5 rounded-lg hover:bg-slate-800 transition"
+                      >
+                        Ver ficha
+                      </Link>
                     </td>
                   </tr>
                 ))}

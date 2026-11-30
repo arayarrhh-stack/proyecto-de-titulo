@@ -183,6 +183,7 @@ class Pedido(models.Model):
         related_name="pedido",
     )
     oc_cliente_numero = models.CharField(max_length=60)
+    comprobante_tributario = models.FileField(upload_to="comprobantes_pedidos/", blank=True, null=True)
     canal_aceptacion = models.CharField(
         max_length=20,
         choices=CanalOrigen.choices,

@@ -1,5 +1,6 @@
 ﻿"""Orquestador del asistente controlado, bitácora anonimizada y derivaciones (M6)."""
 import hashlib
+import re
 import time
 
 from catalogo.models import Producto
@@ -26,6 +27,27 @@ def buscar_productos_validados(clase_recomendada):
     return list(queryset.values("id", "codigo", "nombre", "descripcion"))
 
 
+PALABRAS_DOMINIO = (
+    "epp", "guante", "casco", "zapato", "botin", "calzado", "ropa", "ignifug",
+    "volt", "tensi", "corriente", "arco", "electric", "eléctric", "dielectric",
+    "dieléctric", "aisla", "tablero", "subestacion", "subestación", "linea",
+    "línea", "norma", "iec", "astm", "nfpa", "clase", "protecci", "seguridad",
+    "riesgo", "prevencion", "prevención", "trabajo", "mantenci", "altura",
+    "producto", "catalogo", "catálogo", "precio", "cuesta", "stock", "talla",
+    "cotiz", "despacho", "asesor", "equipo", "sirve", "recomiend",
+)
+SIGLAS_DOMINIO = re.compile(r"\b(kv|ca|cc|ac|dc|v)\b", re.IGNORECASE)
+
+
+def _es_fuera_de_dominio_seguimiento(consulta_usuario, historial):
+    if not historial or not consulta_usuario:
+        return False
+    texto = consulta_usuario.lower()
+    if SIGLAS_DOMINIO.search(texto):
+        return False
+    return not any(p in texto for p in PALABRAS_DOMINIO)
+
+
 def procesar_consulta_normativa(
     consulta_usuario,
     antecedentes,
@@ -34,7 +56,10 @@ def procesar_consulta_normativa(
 ):
     """Ejecuta el flujo del asistente controlado con soporte de memoria de sesión (RF 033)."""
     inicio = time.monotonic()
-    resultado_motor = evaluar_antecedentes(antecedentes)
+    antecedentes_eval = dict(antecedentes or {})
+    if _es_fuera_de_dominio_seguimiento(consulta_usuario, historial):
+        antecedentes_eval["fuera_de_dominio"] = True
+    resultado_motor = evaluar_antecedentes(antecedentes_eval)
 
     productos_sugeridos = []
     if resultado_motor.get("es_valido"):
@@ -82,4 +107,5 @@ def procesar_consulta_normativa(
         "productos_sugeridos": productos_sugeridos,
         "derivada_a_asesora": bool(resultado_motor.get("derivar", False)),
         "solicitud_asesoria_id": solicitud_asesoria_id,
+        "antecedentes": antecedentes,
     }

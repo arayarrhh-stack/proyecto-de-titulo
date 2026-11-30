@@ -57,7 +57,7 @@ export default function AdminClienteDetalle() {
     return (
       <div className="space-y-3">
         <p className="text-sm text-red-700">{error || "No se encontró el cliente."}</p>
-        <Link to="/admin/clientes" className="text-xs font-bold text-blue-700 hover:underline">
+        <Link to="/admin/clientes" className="inline-flex items-center gap-1.5 bg-white border border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50 text-xs font-semibold px-3.5 py-1.5 rounded-full shadow-sm transition mb-3">
           ← Volver a clientes
         </Link>
       </div>
@@ -73,7 +73,7 @@ export default function AdminClienteDetalle() {
   return (
     <div className="max-w-6xl space-y-8">
       <div>
-        <Link to="/admin/clientes" className="text-xs font-bold text-blue-700 hover:underline">
+        <Link to="/admin/clientes" className="inline-flex items-center gap-1.5 bg-white border border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50 text-xs font-semibold px-3.5 py-1.5 rounded-full shadow-sm transition mb-3">
           ← Volver a clientes
         </Link>
         <h1 className="mt-2 text-2xl sm:text-3xl font-extrabold text-[#0b192c]">

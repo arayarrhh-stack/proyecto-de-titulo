@@ -16,6 +16,12 @@ const CATEGORIAS_DEFECTO = [
   { id: "6", nombre: "Instrumentos de medición" },
 ];
 
+function capitalizar(texto = "") {
+  const limpio = String(texto).trim();
+  if (!limpio) return "";
+  return limpio.charAt(0).toUpperCase() + limpio.slice(1);
+}
+
 function leerCategoriasLocales() {
   try {
     const raw = localStorage.getItem(CLAVE_CATEGORIAS);
@@ -35,12 +41,16 @@ function combinarCategorias(base, extras) {
   [...base, ...extras].forEach((c) => {
     const nombre = (c?.nombre || "").trim();
     if (!nombre) return;
-    const clave = nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+    const clave = nombre
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
     const id = String(c.id || nombre);
-    // Omite repetidos por nombre y también los que chocan por id
     if (mapa.has(clave) || idsUsados.has(id)) return;
     idsUsados.add(id);
-    mapa.set(clave, { id, nombre });
+    mapa.set(clave, { id, nombre: capitalizar(nombre) });
   });
   return Array.from(mapa.values());
 }
@@ -59,7 +69,12 @@ export default function Catalogo() {
   const [texto, setTexto] = useState("");
   const [busqueda, setBusqueda] = useState(parametroBusqueda);
   const [categoria, setCategoria] = useState(parametroCategoria);
+  const [claseFiltro, setClaseFiltro] = useState("");
+  const [tallaFiltro, setTallaFiltro] = useState("");
+  const [colorFiltro, setColorFiltro] = useState("");
+  const [soloDisponibles, setSoloDisponibles] = useState(false);
   const [orden, setOrden] = useState("recomendado");
+
   const [categorias, setCategorias] = useState(leerCategoriasLocales);
   const [todosProductos, setTodosProductos] = useState([]);
   const [cargando, setCargando] = useState(true);
@@ -74,10 +89,10 @@ export default function Catalogo() {
         if (Array.isArray(remotas) && remotas.length > 0) {
           setCategorias(combinarCategorias(remotas, locales));
         } else {
-          setCategorias(locales);
+          setCategorias(combinarCategorias(locales, []));
         }
       })
-      .catch(() => setCategorias(locales));
+      .catch(() => setCategorias(combinarCategorias(locales, [])));
   }, []);
 
   useEffect(() => {
@@ -105,6 +120,17 @@ export default function Catalogo() {
     setIntento((n) => n + 1);
   }
 
+  function seleccionarCategoria(idCat) {
+    setCategoria(idCat);
+    setClaseFiltro("");
+    setTallaFiltro("");
+    setColorFiltro("");
+    const next = new URLSearchParams(searchParams);
+    if (idCat) next.set("categoria", idCat);
+    else next.delete("categoria");
+    setSearchParams(next);
+  }
+
   function enviarBusquedaCatalogo(e) {
     e.preventDefault();
     const limpio = texto.trim();
@@ -120,10 +146,14 @@ export default function Catalogo() {
     setTexto("");
     setBusqueda("");
     setCategoria("");
+    setClaseFiltro("");
+    setTallaFiltro("");
+    setColorFiltro("");
+    setSoloDisponibles(false);
     setSearchParams({});
   }
 
-  // Asegura que cualquier categoría presente en los productos aparezca en las píldoras
+  // Asegura que cualquier categoría nueva o presente en los productos aparezca en las píldoras
   const categoriasConConteo = useMemo(() => {
     const desdeProductos = todosProductos
       .filter((p) => p.categoria)
@@ -141,39 +171,89 @@ export default function Catalogo() {
     });
   }, [categorias, todosProductos]);
 
+  // Productos pertenecientes a la categoría seleccionada (base para construir filtros dinámicos)
+  const productosPorCategoria = useMemo(() => {
+    if (!categoria) return todosProductos;
+    const catActivaObj = categoriasConConteo.find(
+      (c) =>
+        String(c.id) === String(categoria) ||
+        c.nombre.toLowerCase() === String(categoria).toLowerCase()
+    );
+    return todosProductos.filter(
+      (p) =>
+        String(p.categoriaId) === String(categoria) ||
+        (p.categoria || "").trim().toLowerCase() === String(categoria).trim().toLowerCase() ||
+        (catActivaObj &&
+          (p.categoria || "").trim().toLowerCase() === catActivaObj.nombre.trim().toLowerCase())
+    );
+  }, [todosProductos, categoria, categoriasConConteo]);
+
+  // Opciones de filtro calculadas dinámicamente según la categoría activa
+  const opcionesFiltro = useMemo(() => {
+    const clases = new Set();
+    const tallas = new Set();
+    const colores = new Set();
+
+    productosPorCategoria.forEach((p) => {
+      if (p.ficha?.claseDielectrica !== undefined && p.ficha?.claseDielectrica !== null && String(p.ficha.claseDielectrica).trim() !== "") {
+        clases.add(String(p.ficha.claseDielectrica).trim());
+      }
+      (p.tallas || []).forEach((t) => {
+        if (String(t).trim()) tallas.add(String(t).trim());
+      });
+      (p.colores || []).forEach((c) => {
+        if (String(c).trim()) colores.add(String(c).trim());
+      });
+    });
+
+    return {
+      clases: Array.from(clases).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+      tallas: Array.from(tallas).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+      colores: Array.from(colores).sort((a, b) => a.localeCompare(b)),
+    };
+  }, [productosPorCategoria]);
+
   const vistaPreviaEscritura = useMemo(() => {
     const q = texto.trim().toLowerCase();
     if (!q) return [];
-    return todosProductos
+    return productosPorCategoria
       .filter((p) =>
         [p.nombre, p.codigo, p.categoria, p.ficha?.descripcion]
           .filter(Boolean)
           .some((campo) => String(campo).toLowerCase().includes(q))
       )
       .slice(0, 4);
-  }, [todosProductos, texto]);
+  }, [productosPorCategoria, texto]);
 
   const productosVisibles = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
-    const catActivaObj = categoriasConConteo.find(
-      (c) => String(c.id) === String(categoria) || c.nombre.toLowerCase() === String(categoria).toLowerCase()
-    );
 
-    const filtrados = todosProductos.filter((p) => {
+    const filtrados = productosPorCategoria.filter((p) => {
       const coincideTexto =
         !q ||
         [p.nombre, p.codigo, p.categoria, p.ficha?.descripcion]
           .filter(Boolean)
           .some((campo) => String(campo).toLowerCase().includes(q));
 
-      const coincideCat =
-        !categoria ||
-        String(p.categoriaId) === String(categoria) ||
-        (p.categoria || "").trim().toLowerCase() === String(categoria).trim().toLowerCase() ||
-        (catActivaObj &&
-          (p.categoria || "").trim().toLowerCase() === catActivaObj.nombre.trim().toLowerCase());
+      const coincideClase =
+        !claseFiltro || String(p.ficha?.claseDielectrica ?? "").trim() === claseFiltro;
 
-      return coincideTexto && coincideCat;
+      const coincideTalla =
+        !tallaFiltro || (p.tallas || []).some((t) => String(t).trim() === tallaFiltro);
+
+      const coincideColor =
+        !colorFiltro ||
+        (p.colores || []).some((c) => String(c).trim().toLowerCase() === colorFiltro.toLowerCase());
+
+      const coincideDisponible = !soloDisponibles || p.activo !== false;
+
+      return (
+        coincideTexto &&
+        coincideClase &&
+        coincideTalla &&
+        coincideColor &&
+        coincideDisponible
+      );
     });
 
     if (orden === "az") {
@@ -183,11 +263,23 @@ export default function Catalogo() {
       return [...filtrados].sort((a, b) => (b.nombre || "").localeCompare(a.nombre || ""));
     }
     return filtrados;
-  }, [todosProductos, busqueda, categoria, orden, categoriasConConteo]);
+  }, [
+    productosPorCategoria,
+    busqueda,
+    claseFiltro,
+    tallaFiltro,
+    colorFiltro,
+    soloDisponibles,
+    orden,
+  ]);
 
   const nombreCategoriaActiva =
     categoriasConConteo.find((c) => String(c.id) === String(categoria))?.nombre ||
-    "Protección Eléctrica";
+    "Catálogo de Protección Eléctrica";
+
+  const hayFiltrosActivos = Boolean(
+    busqueda || categoria || texto || claseFiltro || tallaFiltro || colorFiltro || soloDisponibles
+  );
 
   return (
     <div className="bg-slate-50 pb-16 min-h-screen">
@@ -201,142 +293,222 @@ export default function Catalogo() {
         </div>
       </div>
 
-      <main className="max-w-[1500px] mx-auto px-6 pt-6">
-        {/* 2. Migas de pan */}
-        <nav className="text-xs text-slate-500 mb-3 flex items-center gap-1.5">
-          <Link to="/" className="hover:text-[#0b192c] hover:underline">Inicio</Link>
-          <span>/</span>
-          <button
-            type="button"
-            onClick={limpiarFiltros}
-            className="hover:text-[#0b192c] hover:underline"
-          >
-            Catálogo
-          </button>
-          {categoria && (
-            <>
-              <span>/</span>
-              <span className="font-semibold text-[#0b192c]">{nombreCategoriaActiva}</span>
-            </>
-          )}
-        </nav>
+      {/* 2. Cabecera profesional del catálogo */}
+      <div className="bg-white border-b border-slate-200">
+        <div className="max-w-[1500px] mx-auto px-6 py-6">
+          <nav className="text-xs text-slate-500 mb-3 flex items-center gap-1.5">
+            <Link to="/" className="hover:text-[#0b192c] hover:underline">
+              Inicio
+            </Link>
+            <span>/</span>
+            <button
+              type="button"
+              onClick={limpiarFiltros}
+              className="hover:text-[#0b192c] hover:underline"
+            >
+              Catálogo
+            </button>
+            {categoria && (
+              <>
+                <span>/</span>
+                <span className="font-semibold text-[#0b192c]">{nombreCategoriaActiva}</span>
+              </>
+            )}
+          </nav>
 
-        {/* 3. Encabezado */}
-        <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0b192c]">
-              {nombreCategoriaActiva}
-            </h1>
-            <p className="text-sm text-slate-600 mt-1 max-w-2xl">
-              Soluciones certificadas de protección eléctrica industrial: equipamiento dieléctrico, calzado, protección facial y herramientas aisladas.
-            </p>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-3 flex-wrap">
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0b192c] tracking-tight">
+                  {nombreCategoriaActiva}
+                </h1>
+                <span className="text-xs font-bold bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">
+                  {productosVisibles.length}{" "}
+                  {productosVisibles.length === 1 ? "producto" : "productos"}
+                </span>
+              </div>
+              <div className="h-1 w-14 bg-[#facc15] mt-2 rounded" />
+              <p className="text-sm text-slate-600 mt-2.5 max-w-2xl">
+                Equipamiento dieléctrico certificado para trabajos eléctricos industriales. Selecciona una categoría para ver sus filtros técnicos disponibles.
+              </p>
+            </div>
+
+            {esAdmin && (
+              <Link
+                to="/admin/productos/nuevo"
+                className="bg-[#facc15] hover:bg-yellow-300 text-[#0b192c] text-xs font-extrabold px-5 py-2.5 rounded-xl shadow-sm transition"
+              >
+                + Agregar producto
+              </Link>
+            )}
           </div>
 
-          {esAdmin && (
-            <Link
-              to="/admin/productos/nuevo"
-              className="bg-[#facc15] hover:bg-yellow-300 text-[#0b192c] text-xs font-extrabold px-5 py-2.5 rounded-lg shadow-sm transition"
-            >
-              + Agregar producto
-            </Link>
-          )}
-        </div>
-
-        {/* 4. Píldoras de subcategorías con contador */}
-        <div className="flex flex-wrap gap-2 mb-6">
-          <button
-            type="button"
-            onClick={() => setCategoria("")}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition flex items-center gap-2 ${
-              !categoria
-                ? "bg-[#0b192c] text-[#facc15] border-[#0b192c]"
-                : "bg-white text-slate-700 border-slate-200 hover:border-slate-400"
-            }`}
-          >
-            <span>Todas</span>
-            <span className="bg-slate-200/80 text-slate-800 px-1.5 py-0.2 rounded-full text-[10px]">
-              {todosProductos.length}
-            </span>
-          </button>
-
-          {categoriasConConteo.map((c) => {
-            const activa = String(categoria) === String(c.id);
-            return (
+          {/* 3. Selector de categorías */}
+          <div className="mt-6 pt-4 border-t border-slate-100">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">
+              Categorías
+            </p>
+            <div className="flex flex-wrap gap-2">
               <button
-                key={c.id}
                 type="button"
-                onClick={() => setCategoria(String(c.id))}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition flex items-center gap-2 ${
-                  activa
-                    ? "bg-[#0b192c] text-[#facc15] border-[#0b192c]"
-                    : "bg-white text-slate-700 border-slate-200 hover:border-slate-400"
+                onClick={() => seleccionarCategoria("")}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition flex items-center gap-2 ${
+                  !categoria
+                    ? "bg-[#0b192c] text-[#facc15] border-[#0b192c] shadow-sm"
+                    : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-white hover:border-slate-400"
                 }`}
               >
-                <span>{c.nombre}</span>
-                <span className="bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded-full text-[10px]">
-                  {c.cantidad}
+                <span>Todas</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${
+                    !categoria ? "bg-white/15 text-[#facc15]" : "bg-slate-200/80 text-slate-700"
+                  }`}
+                >
+                  {todosProductos.length}
                 </span>
               </button>
-            );
-          })}
-        </div>
 
-        {/* 5. Barra de búsqueda y ordenamiento */}
-        <div className="bg-white border border-slate-200 rounded-xl p-3.5 mb-6 space-y-3 shadow-sm">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+              {categoriasConConteo.map((c) => {
+                const activa = String(categoria) === String(c.id);
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => seleccionarCategoria(String(c.id))}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition flex items-center gap-2 ${
+                      activa
+                        ? "bg-[#0b192c] text-[#facc15] border-[#0b192c] shadow-sm"
+                        : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-white hover:border-slate-400"
+                    }`}
+                  >
+                    <span>{c.nombre}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${
+                        activa ? "bg-white/15 text-[#facc15]" : "bg-slate-200/80 text-slate-600"
+                      }`}
+                    >
+                      {c.cantidad}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <main className="max-w-[1500px] mx-auto px-6 pt-6">
+        {/* 4. Barra de búsqueda y filtros dinámicos según categoría */}
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 mb-6 space-y-3 shadow-sm">
+          <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
             <form onSubmit={enviarBusquedaCatalogo} className="flex items-center gap-2 flex-1">
               <input
                 type="search"
                 value={texto}
                 onChange={(e) => setTexto(e.target.value)}
-                placeholder="Escribe nombre, SKU o categoría y pulsa Enter..."
-                className="w-full sm:max-w-sm border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#facc15]"
+                placeholder="Buscar por nombre, SKU o normativa y pulsar Enter..."
+                className="w-full lg:max-w-md border border-slate-300 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#facc15]"
               />
               {texto && (
                 <button
                   type="submit"
-                  className="bg-[#0b192c] text-[#facc15] text-xs font-bold px-3 py-1.5 rounded-lg hover:bg-slate-800 transition"
+                  className="bg-[#0b192c] text-[#facc15] text-xs font-bold px-4 py-2 rounded-xl hover:bg-slate-800 transition"
                 >
                   Buscar
                 </button>
               )}
-              {(busqueda || categoria || texto) && (
+            </form>
+
+            {/* Filtros técnicos dinámicos de la categoría actual */}
+            <div className="flex flex-wrap items-center gap-2">
+              {opcionesFiltro.clases.length > 0 && (
+                <select
+                  value={claseFiltro}
+                  onChange={(e) => setClaseFiltro(e.target.value)}
+                  aria-label="Filtrar por clase dieléctrica"
+                  className="border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#facc15]"
+                >
+                  <option value="">Clase: Todas</option>
+                  {opcionesFiltro.clases.map((cl) => (
+                    <option key={cl} value={cl}>
+                      Clase {cl}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {opcionesFiltro.tallas.length > 0 && (
+                <select
+                  value={tallaFiltro}
+                  onChange={(e) => setTallaFiltro(e.target.value)}
+                  aria-label="Filtrar por talla"
+                  className="border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#facc15]"
+                >
+                  <option value="">Talla: Todas</option>
+                  {opcionesFiltro.tallas.map((t) => (
+                    <option key={t} value={t}>
+                      Talla {t}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {opcionesFiltro.colores.length > 0 && (
+                <select
+                  value={colorFiltro}
+                  onChange={(e) => setColorFiltro(e.target.value)}
+                  aria-label="Filtrar por color"
+                  className="border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 bg-slate-50 capitalize focus:outline-none focus:ring-2 focus:ring-[#facc15]"
+                >
+                  <option value="">Color: Todos</option>
+                  {opcionesFiltro.colores.map((col) => (
+                    <option key={col} value={col}>
+                      {col}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              <label className="flex items-center gap-1.5 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 bg-slate-50 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={soloDisponibles}
+                  onChange={(e) => setSoloDisponibles(e.target.checked)}
+                  className="accent-[#0b192c]"
+                />
+                <span>Solo disponibles</span>
+              </label>
+
+              <select
+                value={orden}
+                onChange={(e) => setOrden(e.target.value)}
+                aria-label="Ordenar productos"
+                className="border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#facc15]"
+              >
+                <option value="recomendado">Orden: Recomendado</option>
+                <option value="az">Nombre A–Z</option>
+                <option value="za">Nombre Z–A</option>
+              </select>
+
+              {hayFiltrosActivos && (
                 <button
                   type="button"
                   onClick={limpiarFiltros}
-                  className="text-xs font-bold text-red-600 hover:underline whitespace-nowrap px-1"
+                  className="text-xs font-bold text-red-600 hover:bg-red-50 px-3 py-2 rounded-xl transition whitespace-nowrap"
                 >
-                  Limpiar
+                  Limpiar filtros
                 </button>
               )}
-            </form>
-
-            <div className="flex items-center justify-between sm:justify-end gap-4">
-              {busqueda && (
-                <span className="text-xs bg-yellow-100 text-yellow-900 font-bold px-2.5 py-1 rounded-full">
-                  Filtro: "{busqueda}"
-                </span>
-              )}
-
-              <span className="text-xs font-bold text-slate-500">
-                {productosVisibles.length}{" "}
-                {productosVisibles.length === 1 ? "producto" : "productos"}
-              </span>
-
-              <div className="flex items-center gap-2">
-                <label className="text-xs text-slate-500 font-semibold">Ordenar:</label>
-                <select
-                  value={orden}
-                  onChange={(e) => setOrden(e.target.value)}
-                  className="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-800 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#facc15]"
-                >
-                  <option value="recomendado">Recomendado</option>
-                  <option value="az">Nombre A–Z</option>
-                  <option value="za">Nombre Z–A</option>
-                </select>
-              </div>
             </div>
           </div>
+
+          {busqueda && (
+            <div className="flex items-center gap-2 pt-1">
+              <span className="text-xs bg-amber-100 text-amber-900 font-bold px-2.5 py-1 rounded-lg">
+                Búsqueda activa: "{busqueda}"
+              </span>
+            </div>
+          )}
 
           {texto.trim().length > 0 && (
             <div className="pt-2.5 border-t border-slate-100">
@@ -386,24 +558,24 @@ export default function Catalogo() {
           )}
         </div>
 
-        {/* 6. Grilla de productos */}
+        {/* 5. Grilla de productos */}
         {cargando ? (
           <p className="text-slate-500 text-sm py-12 text-center">Cargando catálogo…</p>
         ) : productosVisibles.length === 0 ? (
-          <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3">
+          <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center space-y-3">
             <p className="text-slate-700 font-bold">
-              No se encontraron productos que coincidan con la búsqueda.
+              No se encontraron productos que coincidan con los filtros seleccionados.
             </p>
             <button
               type="button"
               onClick={limpiarFiltros}
-              className="bg-[#0b192c] text-[#facc15] text-xs font-bold px-4 py-2 rounded-full"
+              className="bg-[#0b192c] text-[#facc15] text-xs font-bold px-5 py-2.5 rounded-xl"
             >
               Mostrar todos los productos
             </button>
           </div>
         ) : (
-          <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+          <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 items-stretch">
             {productosVisibles.map((p) => (
               <ProductoCard key={p.id} producto={p} onEliminar={manejarEliminar} />
             ))}
@@ -411,7 +583,7 @@ export default function Catalogo() {
         )}
       </main>
 
-      {/* 7. Barra flotante de Carro Cotizador */}
+      {/* 6. Barra flotante de Carro Cotizador */}
       {!esAdmin && totalItemsCarro > 0 && (
         <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 bg-[#0b192c] text-white px-5 py-3 rounded-full shadow-xl border border-[#facc15]/40 flex items-center gap-4">
           <span className="text-xs font-bold">
@@ -422,12 +594,10 @@ export default function Catalogo() {
             to="/cotizacion"
             className="bg-[#facc15] hover:bg-yellow-300 text-[#0b192c] text-xs font-extrabold px-4 py-1.5 rounded-full transition"
           >
-            Ir a cotización →
+            Ir a cotización {"\u{2192}"}
           </Link>
         </div>
       )}
     </div>
   );
 }
-
-

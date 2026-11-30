@@ -24,6 +24,19 @@ function validarRutChileno(rutTexto) {
   return dvIngresado === dvEsperado;
 }
 
+function formatearRutEnVivo(valor) {
+  const limpio = valor.replace(/[^0-9kK]/g, "").toUpperCase().slice(0, 9);
+  if (limpio.length <= 1) return limpio;
+  const cuerpo = limpio.slice(0, -1);
+  const dv = limpio.slice(-1);
+  const cuerpoConPuntos = cuerpo.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return `${cuerpoConPuntos}-${dv}`;
+}
+
+function limpiarTelefonoEnVivo(valor) {
+  return valor.replace(/[^0-9+\s-]/g, "");
+}
+
 export default function Cotizacion() {
   const { usuario } = useAuth();
   const navigate = useNavigate();
@@ -61,7 +74,13 @@ export default function Cotizacion() {
 
   function cambiar(e) {
     const { name, value } = e.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
+    let valorFinal = value;
+    if (name === "rutEmpresa") {
+      valorFinal = formatearRutEnVivo(value);
+    } else if (name === "telefono") {
+      valorFinal = limpiarTelefonoEnVivo(value);
+    }
+    setForm((prev) => ({ ...prev, [name]: valorFinal }));
     // Limpia el error del campo apenas el usuario empieza a corregirlo
     if (errores[name]) {
       setErrores((prev) => ({ ...prev, [name]: "" }));

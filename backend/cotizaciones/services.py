@@ -226,7 +226,7 @@ def emitir_cotizacion_cliente(
 
 
 @transaction.atomic
-def aceptar_cotizacion_cliente(cotizacion_cliente, oc_cliente_numero, canal=CanalOrigen.PORTAL):
+def aceptar_cotizacion_cliente(cotizacion_cliente, oc_cliente_numero, canal=CanalOrigen.PORTAL, comprobante_tributario=None):
     """Acepta una cotización vigente, congela el margen esperado y crea el pedido (HU-24, RF-33)."""
     solicitud = cotizacion_cliente.solicitud
 
@@ -254,6 +254,7 @@ def aceptar_cotizacion_cliente(cotizacion_cliente, oc_cliente_numero, canal=Cana
         folio=generar_folio("PED"),
         cotizacion=cotizacion_cliente,
         oc_cliente_numero=str(oc_cliente_numero).strip(),
+        comprobante_tributario=comprobante_tributario,
         canal_aceptacion=canal,
         estado=EstadoPedido.ACEPTADO,
         costo_total_neto=costo_total,

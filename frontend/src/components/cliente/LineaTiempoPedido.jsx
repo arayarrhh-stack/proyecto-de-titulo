@@ -22,8 +22,9 @@ export default function LineaTiempoPedido({ estado, admin = false }) {
   return (
     <ol className="flex flex-wrap gap-x-4 gap-y-2 text-xs">
       {PASOS.map((p, i) => {
-        const hecho = i < actual;
-        const esActual = i === actual;
+        const esFinal = actual === PASOS.length - 1;
+        const hecho = i < actual || (esFinal && i === actual);
+        const esActual = i === actual && !esFinal;
         const etiqueta = admin && p.etiquetaAdmin ? p.etiquetaAdmin : p.etiqueta;
         return (
           <li key={p.codigo} className="flex items-center gap-1.5">

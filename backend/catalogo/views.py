@@ -1,4 +1,4 @@
-"""Atiende las consultas públicas del catálogo (M3) y su administración (M2).
+﻿"""Atiende las consultas públicas del catálogo (M3) y su administración (M2).
 
 Base de HU-15 (lista de productos) y HU-16 (detalle de un producto).
 HU-17 añade la búsqueda por nombre o código mediante ?busqueda=texto y el
@@ -66,9 +66,7 @@ class ProductoViewSet(ReadOnlyModelViewSet):
     # HU-12 / HU-13: muestra solo productos activos con su ficha validada.
     # Los demás se omiten de la lista. Si se consulta su detalle, responde
     # 404 ("no encontrado"). La regla se aplica a ambas formas de consulta.
-    queryset = Producto.objects.filter(
-        activo=True
-    ).prefetch_related("variantes", "imagenes")
+    queryset = Producto.objects.exclude(codigo__startswith="DEL-").prefetch_related("variantes", "imagenes")
 
     # HU-15 / HU-16: prepara los campos públicos mediante ProductoSerializer.
     serializer_class = ProductoSerializer
@@ -189,9 +187,10 @@ class ProductoAdminListCreateView(APIView):
                 variantes=request.data.get("variantes", []),
                 imagenes=request.data.get("imagenes", []),
             )
-            if not producto.activo:
+            if not producto.activo or producto.estado_validacion != "validada":
                 producto.activo = True
-                producto.save(update_fields=["activo"])
+                producto.estado_validacion = "validada"
+                producto.save(update_fields=["activo", "estado_validacion"])
         except ValidationError as exc:
             return Response({"detalle": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 

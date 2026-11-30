@@ -36,7 +36,7 @@ export default function FormularioProveedor({ solicitud, onRegistrado, onCancela
     if (!vigencia) return setError("Indica hasta cuándo es vigente la cotización del proveedor.");
     if (vigencia < hoy()) return setError("La vigencia no puede ser una fecha pasada.");
     const dias = Number(plazo);
-    if (!Number.isInteger(dias) || dias <= 0) return setError("El plazo de entrega debe ser un número de días mayor a cero.");
+    if (!Number.isInteger(dias) || dias <= 0 || dias > 30) return setError("El plazo de entrega debe ser entre 1 y 30 días.");
 
     const costos_por_linea = [];
     for (const p of solicitud.productos) {
@@ -67,7 +67,7 @@ export default function FormularioProveedor({ solicitud, onRegistrado, onCancela
   }
 
   return (
-    <form onSubmit={enviar} className="space-y-4">
+    <form onSubmit={enviar} noValidate className="space-y-4">
       <h3 className="font-semibold text-slate-800">Cotización del proveedor</h3>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -77,7 +77,7 @@ export default function FormularioProveedor({ solicitud, onRegistrado, onCancela
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-600 mb-1">RUT del proveedor (opcional)</label>
-          <input className={campo} value={rut} onChange={(e) => setRut(e.target.value)} placeholder="12.345.678-5" />
+          <input className={campo} value={rut} maxLength={12} onChange={(e) => setRut(e.target.value.replace(/[^0-9kK.-]/g, "").toUpperCase())} placeholder="12.345.678-5" />
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-600 mb-1">Vigente hasta</label>
@@ -85,7 +85,7 @@ export default function FormularioProveedor({ solicitud, onRegistrado, onCancela
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-600 mb-1">Plazo de entrega (días)</label>
-          <input type="number" min="1" className={campo} value={plazo} onChange={(e) => setPlazo(e.target.value)} />
+          <input type="text" inputMode="numeric" maxLength={2} className={campo} value={plazo} onChange={(e) => { const v = e.target.value.replace(/\D/g, ""); setPlazo(v === "" ? "" : String(Math.min(30, Number(v)))); }} />
         </div>
       </div>
 
@@ -116,7 +116,7 @@ export default function FormularioProveedor({ solicitud, onRegistrado, onCancela
                 inputMode="decimal"
                 className={`${campo} max-w-[10rem] text-right`}
                 value={costos[p.id] ?? ""}
-                onChange={(e) => cambiarCosto(p.id, e.target.value)}
+                onChange={(e) => cambiarCosto(p.id, e.target.value.replace(/\D/g, ""))}
                 placeholder="0"
                 aria-label={`Costo de ${p.nombre}`}
               />

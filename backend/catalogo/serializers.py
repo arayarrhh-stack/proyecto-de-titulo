@@ -1,4 +1,4 @@
-"""Selecciona los datos de producto que se entregan al consultar y administrar el catálogo.
+﻿"""Selecciona los datos de producto que se entregan al consultar y administrar el catálogo.
 
 Base de HU-16: entregar información pública del producto sin mostrar precios.
 views.py usa estos serializadores para preparar la respuesta en formato JSON.
@@ -72,6 +72,7 @@ class ProductoSerializer(serializers.ModelSerializer):
             "tension_max_uso_v",
             "tension_ensayo_v",
             "destacado",
+            "activo",
             "variantes",
             "imagenes",
         ]

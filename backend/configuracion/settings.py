@@ -5,6 +5,15 @@ from django.core.management.utils import get_random_secret_key
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Cargar variables desde backend/.env si existe
+_env_file = BASE_DIR / ".env"
+if _env_file.exists():
+    for _linea in _env_file.read_text(encoding="utf-8").splitlines():
+        _linea = _linea.strip()
+        if _linea and not _linea.startswith("#") and "=" in _linea:
+            _k, _v = _linea.split("=", 1)
+            os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
+
 # RNF-02: En producción reside en variables de entorno; en local usa un respaldo fijo predecible.
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or "django-insecure-acomse-dev-key-segura-2026-valida"
 DEBUG = os.environ.get("DJANGO_DEBUG", "0") == "1"
@@ -12,6 +21,9 @@ ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"]
 
 INSTALLED_APPS = [
     "django.contrib.auth",
+    "django.contrib.admin",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "rest_framework",
@@ -35,6 +47,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
 ]
 
 ROOT_URLCONF = "configuracion.urls"
@@ -93,3 +106,19 @@ REST_FRAMEWORK = {
 # cotizaciones y órdenes de compra (que llevan costos) nunca quedan accesibles por URL.
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media_publica"
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ],
+        },
+    },
+]
+
+STATIC_URL = "/static/"

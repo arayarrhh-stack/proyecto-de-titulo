@@ -21,7 +21,6 @@ import Cotizacion from "./pages/cliente/Cotizacion";
 import MisCotizaciones from "./pages/cliente/MisCotizaciones";
 import Pedidos from "./pages/cliente/Pedidos";
 import MiPerfil from "./pages/cliente/MiPerfil";
-
 import AdminLayout from "./pages/admin/AdminLayout";
 import DashboardAdmin from "./pages/admin/DashboardAdmin";
 import AdminCotizaciones from "./pages/admin/AdminCotizaciones";
@@ -32,6 +31,7 @@ import AdminCategorias from "./pages/admin/AdminCategorias";
 import AdminMensajes from "./pages/admin/AdminMensajes";
 import AdminClientes from "./pages/admin/AdminClientes";
 import AdminClienteDetalle from "./pages/admin/AdminClienteDetalle";
+import AdminAsistenteIA from "./pages/admin/AdminAsistenteIA";
 
 function ContenidoApp() {
   const location = useLocation();
@@ -112,6 +112,7 @@ function ContenidoApp() {
             <Route path="pedidos" element={<Pedidos admin />} />
             <Route path="clientes" element={<AdminClientes />} />
             <Route path="clientes/:id" element={<AdminClienteDetalle />} />
+            <Route path="asistente-ia" element={<AdminAsistenteIA />} />
             <Route path="productos" element={<AdminProductos />} />
             <Route path="productos/nuevo" element={<NuevoProducto />} />
             <Route path="productos/editar/:id" element={<NuevoProducto />} />

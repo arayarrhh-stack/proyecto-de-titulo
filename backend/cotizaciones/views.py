@@ -116,15 +116,40 @@ class SolicitudListCreateView(APIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     def post(self, request):
-        """Envía el carrito como solicitud formal con folio único (RF-26 a RF-28)."""
+        """Crea una solicitud como cliente o, si es administraci?n, para un cliente_id indicado."""
         items = request.data.get("items", [])
         observaciones = request.data.get("observaciones", "")
-        canal = request.data.get("canal_origen", CanalOrigen.PORTAL)
+        canal_raw = str(request.data.get("canal_origen", CanalOrigen.PORTAL) or "").strip().lower()
+        mapa_canales = {
+            "portal": CanalOrigen.PORTAL,
+            "portal web": CanalOrigen.PORTAL,
+            "whatsapp": CanalOrigen.WHATSAPP,
+            "correo": CanalOrigen.CORREO,
+            "correo electr?nico": CanalOrigen.CORREO,
+            "correo electronico": CanalOrigen.CORREO,
+            "tel?fono": CanalOrigen.TELEFONO,
+            "telefono": CanalOrigen.TELEFONO,
+            "presencial": CanalOrigen.PRESENCIAL,
+            "visita presencial": CanalOrigen.PRESENCIAL,
+        }
+        canal = mapa_canales.get(canal_raw, CanalOrigen.PORTAL)
         direccion = request.data.get("direccion_despacho", "")
+
+        cliente_objetivo = request.user
+        cliente_id = request.data.get("cliente_id")
+        if cliente_id is not None and str(cliente_id).strip() != "":
+            if not _es_administradora(request.user):
+                return Response(
+                    {"detalle": "Solo administraci?n puede registrar solicitudes para otro cliente."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            from django.contrib.auth import get_user_model
+            User = get_user_model()
+            cliente_objetivo = get_object_or_404(User, id=int(cliente_id))
 
         try:
             solicitud = crear_solicitud_cotizacion(
-                cliente=request.user,
+                cliente=cliente_objetivo,
                 items=items,
                 observaciones=observaciones,
                 canal_origen=canal,
@@ -254,6 +279,7 @@ class AceptarRechazarCotizacionView(APIView):
                 cotizacion_cliente=cot_cliente,
                 oc_cliente_numero=request.data.get("oc_cliente_numero", ""),
                 canal=request.data.get("canal_aceptacion", CanalOrigen.PORTAL),
+                comprobante_tributario=request.FILES.get("comprobante_tributario"),
             )
         except ValidationError as exc:
             return Response({"detalle": str(exc)}, status=status.HTTP_400_BAD_REQUEST)

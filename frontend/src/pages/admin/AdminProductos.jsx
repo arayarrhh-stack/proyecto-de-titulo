@@ -241,7 +241,7 @@ export default function AdminProductos() {
                         </p>
                       </td>
                       <td className="px-3 sm:px-5 py-3 text-right">
-                        <div className="flex flex-wrap items-center justify-end gap-2">
+                        <div className="flex flex-nowrap items-center justify-end gap-2 whitespace-nowrap">
                           <button
                             type="button"
                             onClick={() => alternarDestacado(p)}

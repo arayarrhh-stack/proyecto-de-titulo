@@ -37,29 +37,23 @@ export default function SeccionCategorias() {
           </h2>
           <div className="h-1 w-14 bg-[#facc15] mt-1 rounded"></div>
         </div>
-        <Link
-          to="/catalogo"
-          className="text-xs font-bold text-[#0b192c] hover:underline"
-        >
-          Ver todas las categorías →
-        </Link>
       </div>
 
-      <div className="grid gap-5 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="flex flex-wrap justify-center gap-5">
         {categorias.map((c, i) => (
           <Link
             key={`${c.id}-${i}`}
             to={`/catalogo?categoria=${encodeURIComponent(c.id)}`}
-            className="bg-slate-50 hover:bg-white border border-slate-200 hover:border-[#facc15] rounded-2xl p-4 shadow-sm hover:shadow-md transition flex flex-col items-center text-center gap-3"
+            className="group w-[calc(50%-0.625rem)] sm:w-[calc(33.333%-0.85rem)] lg:w-[calc(25%-0.95rem)] bg-white border border-slate-200/80 hover:border-[#facc15] rounded-2xl p-4 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-200 flex flex-col items-center text-center gap-3"
           >
-            <div className="w-full h-28 flex items-center justify-center overflow-hidden">
+            <div className="w-full h-32 bg-slate-50 group-hover:bg-amber-50/40 rounded-xl p-3 flex items-center justify-center overflow-hidden transition">
               <img
                 src={c.imagen || "/img/portada/cat-1.png"}
                 alt={c.nombre}
-                className="max-h-full max-w-full object-contain"
+                className="max-h-full max-w-full object-contain group-hover:scale-105 transition duration-200"
               />
             </div>
-            <p className="text-xs font-extrabold text-[#0b192c] leading-snug">
+            <p className="text-sm font-bold text-[#0b192c] leading-snug capitalize group-hover:text-blue-900 transition">
               {c.nombre}
             </p>
           </Link>
